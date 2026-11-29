@@ -195,7 +195,7 @@ Algunos tests usan servicios reales y se activan solo si se piden:
 
 Las variables de cada servicio están documentadas en `backend/.env.example` y `frontend/.env.example`. Ningún secreto va en el repo.
 
-Los servicios de Render están definidos como código en [`render.yaml`](render.yaml), con dos entornos: **staging** despliega desde `develop` y **producción** desde `main` cuando la CI pasa. Cómo funcionan y qué secretos cargar en el panel: [docs/deploy.md](docs/deploy.md).
+Hay dos entornos desplegados en Render: **staging** despliega desde `develop` y **producción** desde `main`, cada uno cuando la CI pasa y con su propia base, cola y bucket. Su configuración está descrita como código en [`render.yaml`](render.yaml); los servicios se crearon en el panel siguiendo ese archivo. Cómo funcionan, qué secretos cargar y cómo probar staging: [docs/deploy.md](docs/deploy.md).
 
 ## CI
 

@@ -14,13 +14,15 @@
 # la cola (Upstash Redis) y el bucket de reportes son externos y van por entorno:
 # staging NUNCA apunta a los de producción.
 #
-# Los secretos van con `sync: false`: Render los pide en el panel al crear el Blueprint
-# y nunca se escriben acá. Ojo: solo los pide en la creación inicial; una variable
-# `sync: false` que se agregue después hay que cargarla a mano en el servicio.
+# Los secretos van con `sync: false` y nunca se escriben acá: se cargan en el panel.
+#
+# Los cuatro servicios se crearon a mano en el panel siguiendo este archivo; el Blueprint
+# no está sincronizado. Si se cambia un servicio en el panel, actualizar también este
+# archivo (ver docs/deploy.md, «Cómo se crearon los servicios»).
 #
 # El frontend, el webhook-worker y el keep-alive viven en Cloudflare (ver infra/), no acá.
 #
-# REVISAR antes de sincronizar:
+# REVISAR antes de sincronizar el Blueprint (New → Blueprint):
 #   - Todos los servicios usan plan free: 4 web services comparten las 750 h/mes del
 #     workspace. Staging no tiene keep-alive y se duerme tras 15 min sin tráfico.
 #   - Los nombres de producción tienen que coincidir con los servicios que ya existen
