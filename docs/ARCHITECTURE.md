@@ -188,16 +188,25 @@ Las migraciones se manejan con Alembic (`backend/alembic`).
 | Pieza | Dónde | Cómo |
 |---|---|---|
 | Frontend | Cloudflare Workers | `npm run build` y `wrangler deploy` con los archivos estáticos. |
-| API | Render (Web Service) | `uvicorn app.main:app`, despliegue automático desde `main`. |
-| Scan-worker | Render (servicio Docker) | `backend/worker/Dockerfile`, despliegue automático desde `main`. |
-| Base de datos | Supabase | Tablas creadas con `alembic upgrade head`. Render se conecta por el session pooler (no sale por IPv6). |
-| Workers | Cloudflare | `infra/webhook-worker` e `infra/worker-keepalive`, cada uno con su `wrangler`. |
+| API | Render (Web Service) | `uvicorn app.main:app`, despliegue automático desde `main` (producción) y `develop` (staging). |
+| Scan-worker | Render (servicio Docker) | `backend/worker/Dockerfile`, despliegue automático desde `main` (producción) y `develop` (staging). |
+| Base de datos | Supabase, un proyecto por entorno | Tablas creadas con `alembic upgrade head` contra cada entorno. Render se conecta por el session pooler (no sale por IPv6). |
+| Workers | Cloudflare | `infra/webhook-worker` e `infra/worker-keepalive`, cada uno con su `wrangler`. Apuntan a producción. |
 
-Hay un solo entorno desplegado (producción, desde `main`). Para desarrollo, cada integrante corre el backend y el frontend en local con su `.env`; sin `VITE_API_URL`, el frontend usa datos de ejemplo.
+Hay dos entornos desplegados en Render, definidos en [`render.yaml`](../render.yaml):
+
+| Entorno | Rama | Servicios | Base, cola y bucket |
+|---|---|---|---|
+| Producción | `main` | `qubitor-api`, `qubitor-scan-worker` | Propios de producción |
+| Staging | `develop` | `qubitor-api-staging`, `qubitor-scan-worker-staging` | Propios de staging: nunca apunta a los de producción |
+
+Comparten la caché de OSV (datos públicos), la aplicación de Clerk y la API key de Gemini. Staging no tiene frontend ni keep-alive propios: se prueba con el frontend local apuntando a su API y se duerme cuando no se usa. Cada cambio pasa primero por staging (`feature/*` → `develop`) y después llega a producción con un PR de `develop` a `main`. Detalle de cada entorno y cómo recrearlo: [deploy.md](deploy.md).
+
+Para desarrollo, cada integrante corre el backend y el frontend en local con su `.env`; sin `VITE_API_URL`, el frontend usa datos de ejemplo.
 
 ### CI (GitHub Actions)
 
-En cada pull request y en cada push a `main` corren el lint y el build del frontend y `pytest` del backend. Para mergear hace falta la CI en verde y la aprobación de otro integrante.
+En cada pull request y en cada push a `main` y a `develop` corren el lint y el build del frontend y `pytest` del backend. Render despliega cada entorno solo si la CI de ese commit pasó en verde. Para mergear hace falta la CI en verde y la aprobación de otro integrante.
 
 ## 9. Escalabilidad y costos
 
@@ -205,7 +214,7 @@ Toda la infraestructura está en planes gratuitos.
 
 | Servicio | Límite del plan gratuito | Cuándo escalar |
 |---|---|---|
-| Render | 512 MB de RAM; se apaga tras 15 min sin tráfico; horas mensuales limitadas. | Con usuarios concurrentes: plan pago o más instancias del worker (la cola permite sumar workers sin tocar la API). |
+| Render | 512 MB de RAM; se apaga tras 15 min sin tráfico; 750 h/mes compartidas entre los cuatro servicios (staging duerme cuando no se usa). | Con usuarios concurrentes: plan pago o más instancias del worker (la cola permite sumar workers sin tocar la API). |
 | Supabase | 500 MB de base. | Al acumular muchos escaneos históricos. |
 | Upstash Redis | Cantidad diaria de comandos limitada. | Con muchos escaneos por día. |
 | Cloudflare R2 | 10 GB de almacenamiento, sin costo de salida. | Con miles de reportes guardados; se puede agregar una regla de vencimiento. |
@@ -245,3 +254,36 @@ Un PDF o un CBOM son archivos que se escriben una vez y se descargan enteros. Gu
 ### Por qué un Worker para los webhooks
 
 GitHub manda un webhook por push, de forma esporádica. Un Worker serverless solo consume recursos cuando llega uno y filtra en el borde lo que no hace falta procesar: firmas inválidas, eventos que no son push y ramas que no son la principal. Así a la API solo le llegan eventos válidos, firmados con un secreto que GitHub no conoce. La API sigue teniendo que estar despierta para encolar el escaneo; de eso se encarga el keep-alive.
+
+### Por qué Render y no funciones serverless (FaaS) para el backend
+
+El criterio es dónde encaja cada carga. Serverless sirve para trabajo corto, esporádico y sin estado; el backend de Qubitor tiene dos piezas que no son así.
+
+**El scan-worker no entra en el modelo de una función:**
+
+- **Ejecuta binarios y usa disco.** Clona el repo con `git`, corre Bandit y Semgrep como procesos aparte y trabaja sobre el clon en disco. Por eso es una imagen Docker propia. Cloudflare Workers no puede lanzar procesos ni correr binarios; Lambda acepta contenedores, pero con disco temporal limitado y más configuración.
+- **Un escaneo dura minutos.** El clonado tiene un límite de 120 s, cada trabajo de la cola 5 minutos y el triage con Gemini hasta 90 s. Las funciones tienen topes de tiempo y CPU por invocación y cobran por segundo de ejecución: un trabajo largo y pesado es justo el caso para el que no están pensadas.
+- **Consume una cola.** Es un proceso que queda vivo escuchando Redis con RQ, con reintentos y cola de errores. En FaaS habría que reemplazarlo por disparadores de cola y rehacer ese manejo.
+- **Analiza código ajeno.** Con un contenedor propio se controla la imagen: usuario sin privilegios y el código de la app en solo lectura (ver «Seguridad»).
+
+**La API es una app FastAPI común:**
+
+- En un proceso que queda encendido, las conexiones a Postgres y a Redis se abren una vez y se reutilizan. En FaaS, cada arranque en frío las vuelve a abrir.
+- Corre igual en local que en producción (`uvicorn`), sin adaptadores para un runtime serverless.
+
+**Además:** Render da despliegue continuo desde GitHub condicionado a la CI, varios entornos (staging y producción) descritos en `render.yaml`, y un plan gratuito. Es el equivalente a ECS/Fargate o App Runner en AWS, que es lo que corresponde para contenedores de larga duración.
+
+**Costo de esta decisión:** en el plan gratuito los servicios se duermen tras 15 minutos sin tráfico (lo resuelve el keep-alive en producción) y tienen 512 MB de RAM, que un repo grande puede agotar (lo mitigan el clonado superficial, el límite de 50 MB y los reintentos). Ver «Riesgos y mitigaciones».
+
+### Por qué Cloudflare
+
+Cloudflare se usa para las piezas que sí encajan en serverless o en el borde de la red:
+
+- **Frontend (Workers Static Assets):** es una SPA estática. Tiene CDN global, SSL automático y protección DDoS sin servidor propio, y es el mismo producto que los Workers (antes estaba en Pages).
+- **Webhook de GitHub (Worker):** carga esporádica que se filtra en el borde. Ver «Por qué un Worker para los webhooks».
+- **Keep-alive (Worker con Cron Trigger):** una tarea programada mínima, el equivalente a EventBridge + Lambda. No pingea de 2 a 11 UTC para no gastar las horas de Render.
+- **Caché de OSV (KV):** clave-valor con vencimiento nativo y lecturas rápidas. Ver «SQL y NoSQL».
+
+Los límites gratuitos (100.000 pedidos por día en Workers, 100.000 lecturas diarias en KV) sobran para el alcance del TP.
+
+**En resumen:** serverless donde la carga es corta, esporádica y sin estado (webhook, cron y frontend estático en Cloudflare), y contenedores de larga duración donde el trabajo es pesado, largo y necesita binarios y disco (escaneo y API en Render). La cola desacopla las dos partes: el worker puede escalar sin tocar la API.
