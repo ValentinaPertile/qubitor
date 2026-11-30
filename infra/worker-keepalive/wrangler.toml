@@ -9,6 +9,10 @@ workers_dev = false
 [observability]
 enabled = true
 
+# Los builds de ramas que no son main corren `npx wrangler preview`, que exige este
+# bloque aunque esté vacío.
+[previews]
+
 [triggers]
 # Cada 10 minutos entre las 12:00 y las 23:59 UTC, es decir de 9:00 a 20:59 en
 # Argentina (UTC-3, sin horario de verano). Render free apaga el servicio tras
