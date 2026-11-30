@@ -222,7 +222,7 @@ Toda la infraestructura está en planes gratuitos.
 | Cloudflare Workers | 100.000 pedidos por día. | Prácticamente no hace falta para el alcance del TP. |
 | Gemini API | Pedidos por minuto y por día limitados. | Si la cuota no alcanza en las demos; ya hay caché y fallback a la severidad original. |
 
-El keep-alive no pingea entre las 2 y las 11 UTC (de madrugada en Argentina), para no gastar las horas mensuales de Render cuando nadie usa la app.
+El keep-alive solo pingea entre las 12 y las 23:59 UTC (de 9 a 21 en Argentina) y de noche deja dormir la API, para no gastar las horas mensuales de Render cuando nadie usa la app.
 
 ## 10. Riesgos y mitigaciones
 
@@ -281,7 +281,7 @@ Cloudflare se usa para las piezas que sí encajan en serverless o en el borde de
 
 - **Frontend (Workers Static Assets):** es una SPA estática. Tiene CDN global, SSL automático y protección DDoS sin servidor propio, y es el mismo producto que los Workers (antes estaba en Pages).
 - **Webhook de GitHub (Worker):** carga esporádica que se filtra en el borde. Ver «Por qué un Worker para los webhooks».
-- **Keep-alive (Worker con Cron Trigger):** una tarea programada mínima, el equivalente a EventBridge + Lambda. No pingea de 2 a 11 UTC para no gastar las horas de Render.
+- **Keep-alive (Worker con Cron Trigger):** una tarea programada mínima, el equivalente a EventBridge + Lambda. Solo pingea de 12 a 23:59 UTC (de 9 a 21 en Argentina) para no gastar las horas de Render.
 - **Caché de OSV (KV):** clave-valor con vencimiento nativo y lecturas rápidas. Ver «SQL y NoSQL».
 
 Los límites gratuitos (100.000 pedidos por día en Workers, 100.000 lecturas diarias en KV) sobran para el alcance del TP.
