@@ -10,5 +10,8 @@
     // index.html y React Router decide qué mostrar. Sin esto, la vuelta del login
     // con GitHub a /sso-callback da 404.
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Los builds de ramas que no son main corren `npx wrangler preview`, que exige este
+  // bloque aunque esté vacío. Los assets y la compatibilidad se heredan del nivel superior.
+  "previews": {}
 }
