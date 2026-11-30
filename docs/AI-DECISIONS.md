@@ -537,7 +537,7 @@ Copiar el bloque de abajo, completar los campos y agregarlo al final de este arc
   - Corrección de la cuenta de horas: el cron que sugería `wrangler.toml`, `*/10 0,12-23 * * *`, son 13 h de pings por día (2 × 13 × 31 = 806 h > 750 h). Se usó `*/10 12-23 * * *` (9:00 a 20:59 ART): 2 × 12 × 31 = 744 h.
   - La URL del scan-worker en `TARGETS` queda como marcador hasta tener la definitiva.
 - **Responsable:** Matías Balda
-- **PR:** #(pendiente)
+- **PR:** #57
 
 ### [2026-11-26] Correcciones de la auditoría integral y Worker de webhooks listo para desplegar
 
@@ -546,7 +546,7 @@ Copiar el bloque de abajo, completar los campos y agregarlo al final de este arc
 - **Código / Arquitectura generada:** un commit por problema en la rama feature/auditoria-webhook-worker. Lo más relevante: política fija del triage (`triage._guard`: la IA solo sugiere falsos positivos, ±1 nivel de severidad, nunca en secretos/SCA/críticos); lectura en streaming y con topes del historial de Git con aviso `secrets.history.incomplete`; `crypto/files.decode_source` (UTF-8 o latin-1); `ALLOWED_REPOSITORIES` en el Worker y límite por organización en el webhook; separación de `src/index.ts` y `src/handler.ts` porque workerd rechazaba el módulo principal con exports que no son handlers; nuevos jobs de CI.
 - **Validación y Corrección Humana:** pendiente de revisión cruzada en el PR. Evidencia generada: 670 tests del backend con Postgres en Windows, los tests de los motores dentro de la imagen del worker (Semgrep real, 512 MB), 48 del frontend y 29 del Worker; reproducción del caso de historial de 150 MB (pico de 168 MB en lugar de 537 MB, con aviso); prueba local de punta a punta con wrangler dev, API, Redis, Postgres y el scan-worker en Docker. No se pudo verificar contra Cloudflare, GitHub ni Render (sin credenciales en el equipo): el despliegue queda documentado en infra/webhook-worker/README.md.
 - **Responsable:** Valentino Chiappini
-- **PR:** #(pendiente)
+- **PR:** #67
 
 ### [PLANTILLA — completar en próximas entradas]
 
