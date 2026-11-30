@@ -22,6 +22,19 @@
     // afecta si se filtra. Vacía, el Worker no acepta ningún push. Agregar un repo de un
     // cliente es una decisión del equipo, por Pull Request.
     "ALLOWED_REPOSITORIES": "ValentinaPertile/qubitor-demo-vulnerable"
+  },
+  // Los builds de ramas que no son main corren `npx wrangler preview`, que exige este bloque.
+  // La preview queda inerte: con ALLOWED_REPOSITORIES vacío rechaza todo push antes de leer
+  // DELIVERIES (handler.ts) y nunca llama a la API. Por eso reutilizar el namespace de KV
+  // no toca datos de producción.
+  "previews": {
+    "vars": {
+      "QUBITOR_API_URL": "https://qubitor-api-staging.onrender.com",
+      "ALLOWED_REPOSITORIES": ""
+    },
+    "kv_namespaces": [
+      { "binding": "DELIVERIES", "id": "74ab475c0e3d4bfc96551dc1bc6ad1c5" }
+    ]
   }
   // Secretos (nunca en este archivo): `npx wrangler secret put GITHUB_WEBHOOK_SECRET`
   // y `npx wrangler secret put INTERNAL_WEBHOOK_SECRET`. En local, en .dev.vars.
