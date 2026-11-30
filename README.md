@@ -98,7 +98,7 @@ El repo analizado no puede silenciar hallazgos: se ignoran `.bandit`, `# nosec`,
 ## Funcionalidades
 
 - Login con GitHub (Clerk) y conexión de repos públicos; los privados se habilitan con `GITHUB_PRIVATE_REPOS=true`.
-- Escaneo manual, o automático en cada push con el Worker de webhooks. **Estado:** el código está probado de punta a punta en local, pero el Worker todavía no está desplegado en Cloudflare (ver `infra/webhook-worker/README.md`). Solo acepta los repos de `ALLOWED_REPOSITORIES`.
+- Escaneo manual, o automático en cada push con el Worker de webhooks, desplegado en Cloudflare (ver `infra/webhook-worker/README.md`). Solo acepta los repos de `ALLOWED_REPOSITORIES`.
 - Dashboard con Risk Score, hallazgos por motor y severidad, y resumen ejecutivo generado con IA.
 - Panel de remediación por hallazgo: explicación, pasos y posible falso positivo (solo sugerencia: no cambia el Risk Score).
 - Vistas por motor: código inseguro, secretos, dependencias (con el comando para actualizar) y preparación post-cuántica (CBOM, exposición a Shor, hoja de ruta a ML-KEM / ML-DSA y urgencia según la desigualdad de Mosca).
@@ -126,7 +126,7 @@ qubitor/
 │   └── features/                    # una carpeta por vista
 ├── infra/
 │   ├── webhook-worker/     # Cloudflare Worker que recibe los webhooks de GitHub
-│   └── worker-keepalive/   # Cloudflare Worker que mantiene despierta la API
+│   └── worker-keepalive/   # Cloudflare Worker que mantiene despiertos la API y el scan-worker
 ├── docs/                   # arquitectura, contribución, equipo y AI-DECISIONS
 └── .github/workflows/ci.yml
 ```
